@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة الوقت — مصفوفة الأولويات</title>
+<style>
+  :root{
+    --bg:#f4fbfd; --card:#fff; --ink:#0c1a24; --muted:#5b7285;
+    --accent:#0e7490; --accent-soft:#cffafe; --ok:#047857; --bad:#b91c1c; --line:#dbeafe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.7;
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic","Dubai",Arial,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+  header{background:linear-gradient(135deg,#164e63,#0e7490);color:#fff;padding:24px 0 28px}
+  header .badge{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);
+    font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+  header h1{margin:0 0 6px;font-size:1.45rem}
+  header p{margin:0;color:#a5f3fc;font-size:.95rem}
+  main{padding:20px 0 60px}
+  .top{display:flex;justify-content:space-between;align-items:center;font-size:.9rem;color:var(--muted);margin-bottom:12px}
+  .top b{color:var(--ink);font-size:1.05rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .pool{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
+  .pool h2{margin:0 0 10px;font-size:.95rem}
+  .pool ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .pool button{
+    width:100%;text-align:right;font:inherit;font-size:.93rem;background:#f8fafc;border:1.5px solid #cbd5e1;
+    border-radius:10px;padding:9px 12px;cursor:pointer;transition:.15s;
+  }
+  .pool button:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+  .pool button.selected{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+  .pool button:disabled{opacity:.4;cursor:default}
+  .matrix{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .quad{
+    background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;min-height:170px;
+    transition:.15s;
+  }
+  .quad h3{margin:0 0 4px;font-size:.92rem}
+  .quad .sub{font-size:.78rem;color:var(--muted);display:block;margin-bottom:8px}
+  .quad.active{border-color:var(--accent);box-shadow:0 0 0 4px rgba(14,116,144,.1);cursor:pointer}
+  .quad .item{
+    font-size:.85rem;background:#f1f5f9;border-radius:8px;padding:6px 9px;margin-bottom:6px;
+    display:block;
+  }
+  .quad .item.right{background:#d1fae5;color:#065f46}
+  .quad .item.wrong{background:#fee2e2;color:#7f1d1d}
+  .feedback{margin-top:14px;border-radius:14px;padding:14px;background:#f1f5f9;color:#334155;font-size:.94rem}
+  .feedback.ok{background:#d1fae5;color:#065f46}
+  .feedback.bad{background:#fee2e2;color:#7f1d1d}
+  .feedback strong{display:block;margin-bottom:2px}
+  .final{margin-top:14px;background:#ecfeff;border:1px solid #a5f3fc;border-radius:14px;padding:16px;display:none}
+  .final.show{display:block}
+  .final h3{margin:0 0 6px;font-size:1rem;color:#155e75}
+  .reset{margin-top:12px;background:var(--accent);color:#fff;border:0;border-radius:12px;
+    padding:11px 22px;font:inherit;font-weight:700;cursor:pointer}
+  footer{text-align:center;color:#94a3b8;font-size:.82rem;padding:0 16px 30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <span class="badge">تمرين توزيع · ٧ دقايق</span>
+    <h1>مصفوفة الأولويات: فين تحط كل مهمة؟</h1>
+    <p>اختار مهمة من القائمة، بعدين اضغط الخانة اللي تناسبها. هتعرف التصنيف الصح بعد كل مهمة.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="top">
+    <span>وزّعت: <b id="done">0</b> / 12</span>
+    <span>صح: <b id="score">0</b></span>
+  </div>
+
+  <div class="layout">
+    <section class="pool">
+      <h2>المهام</h2>
+      <ul id="poolList"></ul>
+    </section>
+
+    <section class="matrix">
+      <div class="quad" data-q="1"><h3>١. عاجل ومهم</h3><span class="sub">اعمله دلوقتي بنفسك</span><div id="q1"></div></div>
+      <div class="quad" data-q="2"><h3>٢. مهم مش عاجل</h3><span class="sub">حدّد له وقت — ده اللي بيبني المستقبل</span><div id="q2"></div></div>
+      <div class="quad" data-q="3"><h3>٣. عاجل مش مهم</h3><span class="sub">فوّضه لو ينفع</span><div id="q3"></div></div>
+      <div class="quad" data-q="4"><h3>٤. لا عاجل ولا مهم</h3><span class="sub">اشيله من يومك</span><div id="q4"></div></div>
+    </section>
+  </div>
+
+  <div class="feedback" id="feedback">اختار مهمة من القائمة الأول.</div>
+  <div class="final" id="final">
+    <h3>خلصت التوزيع</h3>
+    <p id="finalText" style="margin:0"></p>
+    <button class="reset" id="reset" type="button">إعادة من الأول</button>
+  </div>
+</main>
+
+<footer>موديول تدريبي من إعداد فاطمة عبد الفتاح · يعمل بدون إنترنت</footer>
+
+<script>
+(function(){
+  var TASKS = [
+    {id:"m1", text:"عميل كبير بيستنى رد على عرض سعر النهاردة", q:1,
+     why:"عاجل ومهم: التأخير فيه خسارة عميل. اعمله بنفسك دلوقتي."},
+    {id:"m2", text:"تحديد أهداف الربع الجاي مع الفريق", q:2,
+     why:"مهم ومش عاجل: أهم خانة وبتتأجل دايمًا. حدّد له موعد في الأجندة الأسبوع الجاي."},
+    {id:"m3", text:"إيميلات إعلانات ومنشورات جروبات ملهاش لازمة", q:4,
+     why:"لا عاجل ولا مهم: اشيله من يومك — إلغاء الاشتراك أو وقت محدد مرتين في الأسبوع."},
+    {id:"m4", text:"عطل في النظام بيوقف فريق كامل", q:1,
+     why:"عاجل ومهم: بيوقف شغل ناس. اتعامل معاه فورًا أو صعّده."},
+    {id:"m5", text:"اجتماع دوري بدون أجندة ومحدش بيقرر فيه حاجة", q:3,
+     why:"عاجل مش مهم: بياخد وقتك. فوّض حد، أو اطلب أجندة وقرارات مكتوبة."},
+    {id:"m6", text:"تدريب على أداة جديدة هتختصر نص وقتك", q:2,
+     why:"مهم مش عاجل: استثمار في قدرتك. لو استنيت لحد ما يبقى عاجل، هتتعلمه تحت ضغط."},
+    {id:"m7", text:"زميل بيسأل على ملف تقدر تبعتله في دقيقة", q:3,
+     why:"عاجل مش مهم: رد سريع ومختصر كفاية، أو وجّهه للمكان اللي فيه الملف."},
+    {id:"m8", text:"مراجعة أسبوعية لتقارير الفريق", q:2,
+     why:"مهم مش عاجل: بيمنع مشاكل قبل ما تحصل. ثبّتلها وقت أسبوعي."},
+    {id:"m9", text:"مكالمة بيع بموعد نهائي النهاردة", q:1,
+     why:"عاجل ومهم: موعد نهائي حقيقي وفيه نتيجة. الأولوية القصوى."},
+    {id:"m10", text:"تصفح سوشيال ميديا «٥ دقايق» بقت ساعة", q:4,
+     why:"لا عاجل ولا مهم: استهلاك وقت. حدّد وقت ثابت ليه برّه ساعات الشغل العميق."},
+    {id:"m11", text:"تحديث السيرة الذاتية والملف المهني", q:2,
+     why:"مهم مش عاجل: مش هيبقى عاجل غير لما تحتاجه فجأة. ساعة كل شهر كفاية."},
+    {id:"m12", text:"طلب صيانة بسيط من قسم تاني ممكن يرد بكرة", q:3,
+     why:"عاجل مش مهم: ابعته في تذكرة وسيبه لحد ما يرد، مش لازم تتابعه كل ساعة."}
+  ];
+
+  var selected = null;
+  var placed = {};
+  var score = 0;
+
+  var poolList = document.getElementById("poolList");
+  var fb = document.getElementById("feedback");
+  var doneEl = document.getElementById("done");
+  var scoreEl = document.getElementById("score");
+  var finalEl = document.getElementById("final");
+  var finalText = document.getElementById("finalText");
+
+  function render(){
+    poolList.innerHTML = "";
+    TASKS.forEach(function(t){
+      var li = document.createElement("li");
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = t.text;
+      b.disabled = !!placed[t.id];
+      if (selected === t.id) b.classList.add("selected");
+      b.addEventListener("click", function(){
+        selected = t.id;
+        render();
+        fb.className = "feedback";
+        fb.textContent = "دلوقتي اضغط الخانة المناسبة.";
+      });
+      li.appendChild(b);
+      poolList.appendChild(li);
+    });
+    for (var q = 1; q <= 4; q++){
+      var box = document.getElementById("q" + q);
+      box.innerHTML = "";
+      TASKS.forEach(function(t){
+        if (placed[t.id] && placed[t.id].q === q){
+          var d = document.createElement("span");
+          d.className = "item " + (placed[t.id].right ? "right" : "wrong");
+          d.textContent = (placed[t.id].right ? "✔ " : "✘ ") + t.text;
+          box.appendChild(d);
+        }
+      });
+    }
+    document.querySelectorAll(".quad").forEach(function(el){
+      el.classList.toggle("active", !!selected);
+    });
+    doneEl.textContent = Object.keys(placed).length;
+    scoreEl.textContent = score;
+  }
+
+  document.querySelectorAll(".quad").forEach(function(el){
+    el.addEventListener("click", function(){
+      if (!selected){
+        fb.className = "feedback";
+        fb.textContent = "اختار مهمة من القائمة الأول.";
+        return;
+      }
+      var q = Number(el.getAttribute("data-q"));
+      var t = TASKS.filter(function(x){ return x.id === selected; })[0];
+      var right = t.q === q;
+      placed[t.id] = {q:q, right:right};
+      if (right) score++;
+      fb.className = "feedback " + (right ? "ok" : "bad");
+      fb.innerHTML = "<strong>" + (right ? "تصنيف صح ✔" : "تصنيف غلط ✘ — الصح في الخانة " + t.q) + "</strong>" + t.why;
+      selected = null;
+      render();
+      if (Object.keys(placed).length === TASKS.length){
+        finalEl.classList.add("show");
+        var pct = Math.round(score / TASKS.length * 100);
+        finalText.textContent = "وزّعت " + TASKS.length + " مهمة صح منهم " + score + " (" + pct + "%). " +
+          (pct === 100
+            ? "ده توزيع محترف — أهم خانة عندك هي (مهم مش عاجل)."
+            : "شوف الخانة رقم ٢: لو مهامها قليلة، ده معناه إنك بتطفّي حرايق طول اليوم بدل ما تبني.");
+        finalEl.scrollIntoView({behavior:"smooth", block:"nearest"});
+      }
+    });
+  });
+
+  document.getElementById("reset").addEventListener("click", function(){
+    selected = null; placed = {}; score = 0;
+    finalEl.classList.remove("show");
+    fb.className = "feedback";
+    fb.textContent = "اختار مهمة من القائمة الأول.";
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
